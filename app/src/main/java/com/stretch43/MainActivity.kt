@@ -2,6 +2,7 @@ package com.stretch43
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
@@ -97,6 +98,9 @@ class MainActivity : Activity() {
         root.addView(tv(24f).apply { text = "Растяжка экрана 4:3" })
         root.addView(status)
         root.addView(button("Дать разрешение Shizuku") { requestPerm() })
+        root.addView(button("Minecraft в 4:3 (виртуальный экран)") {
+            startActivity(Intent(this, DisplayActivity::class.java))
+        })
         root.addView(info)
         root.addView(button("Растянуть до 4:3") { stretch43() })
         root.addView(button("Вернуть как было") { reset() })
@@ -145,24 +149,6 @@ class MainActivity : Activity() {
         Shizuku.requestPermission(100)
     }
 
-    // Пустой ответ = успех, всё остальное = текст ошибки или вывод команды
-    private fun sh(cmd: String): String = try {
-        val m = Shizuku::class.java.getDeclaredMethod(
-            "newProcess",
-            Array<String>::class.java,
-            Array<String>::class.java,
-            String::class.java
-        )
-        m.isAccessible = true
-        val p = m.invoke(null, arrayOf("sh", "-c", cmd), null, null) as Process
-        val out = p.inputStream.bufferedReader().readText()
-        val err = p.errorStream.bufferedReader().readText()
-        p.waitFor()
-        (out + err).trim()
-    } catch (e: Throwable) {
-        "Ошибка: " + (e.cause?.message ?: e.message)
-    }
-
     private fun refresh() {
         val alive = try { Shizuku.pingBinder() } catch (e: Throwable) { false }
         status.text = when {
@@ -172,7 +158,7 @@ class MainActivity : Activity() {
         }
         if (alive && ready()) {
             thread {
-                val o = sh("wm size")
+                val o = Shell.sh("wm size")
                 runOnUiThread { info.text = o }
             }
         } else {
@@ -180,7 +166,7 @@ class MainActivity : Activity() {
         }
     }
 
-    // ---------- Логика ----------
+    // ---------- Логика wm size ----------
 
     private fun stretch43() {
         if (!ready()) {
@@ -188,7 +174,7 @@ class MainActivity : Activity() {
             return
         }
         thread {
-            val m = Regex("Physical size: (\\d+)x(\\d+)").find(sh("wm size"))
+            val m = Regex("Physical size: (\\d+)x(\\d+)").find(Shell.sh("wm size"))
             if (m == null) {
                 runOnUiThread { toast("Не смог прочитать размер экрана") }
                 return@thread
@@ -214,7 +200,7 @@ class MainActivity : Activity() {
             return
         }
         thread {
-            val r = sh("wm size ${w}x$h")
+            val r = Shell.sh("wm size ${w}x$h")
             runOnUiThread {
                 refresh()
                 if (r.isEmpty()) {
@@ -230,7 +216,7 @@ class MainActivity : Activity() {
     private fun reset() {
         if (!ready()) return
         thread {
-            sh("wm size reset")
+            Shell.sh("wm size reset")
             runOnUiThread { refresh() }
         }
     }
